@@ -3,6 +3,7 @@ import re
 import pytest
 from playwright.sync_api import Page, Playwright, expect
 from security.auth_dmkit_setup import dmkit_login
+import dmkit.dmkit_controls as dmkit
 
 def setup(playwright: Playwright, browser, headless):
     match browser:
@@ -87,38 +88,25 @@ def test_calculator(page: Page) -> None:
     expect(page.get_by_label("Lista wyrażeń")).to_contain_text("76")
 
 
-def test_make_deck(page: Page) -> None:
+def test_make_deck(playwright: Playwright) -> None:
+    page = setup(playwright, browser="Chrome", headless=False)
     dmkit_login(page)
-    page.get_by_role("button", name="Decks").click()
-    page.get_by_role("button", name="").click()
-    page.get_by_role("textbox").nth(1).click()
-    page.get_by_role("textbox").nth(1).fill("test_deck")
-    page.locator("div:nth-child(2) > div > div > .component.endless > .cards-wrapper").click()
-    page.get_by_role("img", name="hanusa, radiance elemental").click()
-    page.get_by_role("img", name="hanusa, radiance elemental").first.click()
-    page.get_by_role("img", name="hanusa, radiance elemental").first.click()
-    page.get_by_role("img", name="hanusa, radiance elemental").first.click()
-    page.get_by_role("button", name="Stats").click()
-    expect(page.locator(".endless.svelte-c1qkwu")).to_be_visible()
-    expect(page.locator("body")).to_match_aria_snapshot("- text: test_deck")
+    dmkit.dmkit_create_deck("test_deck",page)
+    dmkit.dmkit_add_card("hanusa, radiance elemental",4,page)
+
 
 def test_search(page: Page) -> None:
     page.goto("https://dmkit.vercel.app/")
-    page.get_by_role("textbox", name="Name, effect...").click()
-    page.get_by_role("textbox", name="Name, effect...").fill("hanusa")
+    dmkit.dmkit_search_card("hanusa",page)
     expect(page.get_by_role("img", name="hanusa, radiance elemental")).to_be_visible()
 
 
 def test_deck_add_remove(page: Page) -> None:
     dmkit_login(page)
     page.get_by_role("button", name="Decks").click()
-    page.locator(".svelte-a2h64y").first.click()
-    page.get_by_role("img", name="deathliger, lion of chaos").click()
-    page.get_by_role("img", name="deathliger, lion of chaos").nth(1).click(button="right")
-    page.get_by_role("img", name="deathliger, lion of chaos").click()
-    page.get_by_role("img", name="deathliger, lion of chaos").first.click()
-    page.get_by_role("img", name="deathliger, lion of chaos").nth(2).click(button="right")
-    page.get_by_role("img", name="deathliger, lion of chaos").nth(1).click(button="right")
+    page.get_by_text(text="test_deck").first.click()
+    dmkit.dmkit_add_card("deathliger, lion of chaos",3,page)
+    dmkit.dmkit_remove_card("deathliger, lion of chaos",3,page)
 
 def test_filtering(page: Page) -> None:
     page.goto("https://dmkit.vercel.app/")
@@ -139,30 +127,27 @@ def test_deck_count(page: Page) -> None:
     #enter the decks section, check if 4 Light cards are present in the deck
     page.get_by_role("button", name="Decks").click()
     page.locator(".svelte-1ww88es").first.click()
-    expect(page.locator(".component.svelte-8mn95l > div:nth-child(2) > div").first).to_contain_text("4")
-    expect(page.locator(".civ-segment").first).to_contain_text("4")
+    dmkit.dmkit_check_total_amount(4,page)
+    dmkit.dmkit_check_civ_amount(dmkit.Civ.LIGHT, 4, page)
 
     #add 2 Fire/Nature cards to the deck
-    page.get_by_role("textbox", name="Name, effect...").click()
-    page.get_by_role("textbox", name="Name, effect...").fill("gonta")
-    page.get_by_role("img", name="gonta, the warrior savage").click()
-    page.get_by_role("img", name="gonta, the warrior savage").first.click()
+    dmkit.dmkit_search_card("gonta",page)
+    dmkit.dmkit_add_card("gonta, the warrior savage", 2, page)
 
     #check if the deck contains 6 cards, including 4 light cards, 2 fire cards, 2 nature cards (multi counts for both)
-    expect(page.locator(".component.svelte-8mn95l > div:nth-child(2) > div").first).to_contain_text("6")
-    expect(page.locator(".civ-segment").first).to_contain_text("4")
-    expect(page.locator("div").filter(has_text=re.compile(r"^2$")).first).to_contain_text("2")
-    expect(page.locator("div").filter(has_text=re.compile(r"^2$")).nth(1)).to_contain_text("2")
+    dmkit.dmkit_check_total_amount(6, page)
+    dmkit.dmkit_check_civ_amount(dmkit.Civ.LIGHT, 4, page)
+    dmkit.dmkit_check_civ_amount(dmkit.Civ.FIRE, 2, page)
+    dmkit.dmkit_check_civ_amount(dmkit.Civ.NATURE, 2, page)
 
     #remove the two multi cards
-    page.get_by_role("img", name="gonta, the warrior savage").nth(2).click(button="right")
-    page.get_by_role("img", name="gonta, the warrior savage").nth(1).click(button="right")
+    dmkit.dmkit_remove_card("gonta, the warrior savage",2,page)
 
     #check if the numbers returned to previous values
-    expect(page.locator(".component.svelte-8mn95l > div:nth-child(2) > div").first).to_contain_text("4")
-    expect(page.locator(".civ-segment").first).to_contain_text("4")
-    expect(page.locator(".one-half > div:nth-child(2)").first).to_contain_text("0")
-    expect(page.locator(".one-half > div:nth-child(5)").first).to_contain_text("0")
+    dmkit.dmkit_check_total_amount(4, page)
+    dmkit.dmkit_check_civ_amount(dmkit.Civ.LIGHT, 4, page)
+    dmkit.dmkit_check_civ_amount(dmkit.Civ.FIRE,0,page)
+    dmkit.dmkit_check_civ_amount(dmkit.Civ.NATURE, 0, page)
 
 
 def test_card_count_hover(page: Page) -> None:
