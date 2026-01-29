@@ -63,8 +63,6 @@ def test1(amount,browser, playwright:Playwright):
     page.goto(url="https://www.random.org/dice/")
 
     #find the list, pick an option
-    #listbox_dice_amount = page.locator("[name= num]")
-    #listbox_dice_amount = page.get_by_text("2", exact=True)
     listbox_dice_amount = page.get_by_role("combobox")
     listbox_dice_amount.select_option(amount)
 
@@ -114,13 +112,17 @@ def test_filtering(page: Page) -> None:
     page.get_by_role("button", name="3").click()
     expect(page.get_by_role("img", name="aqua sniper")).to_be_hidden()
 
-def test_formats(playwright: Playwright) -> None:
-    page = setup(playwright, browser="Chrome", headless=False)
-    page.goto("https://dmkit.vercel.app/")
-    page.get_by_role("combobox").select_option("dream")
-    page.get_by_role("button", name="Any cost").click()
-    page.get_by_role("button", name="3", exact=True).click()
-    expect(page.get_by_role("img", name="bolshack dragon")).to_be_visible()
+format_testdata = ([dmkit.Format.DREAM, True],
+                   [dmkit.Format.DREAM, False],
+                   [dmkit.Format.US, True],
+                   [dmkit.Format.US, False])
+@pytest.mark.parametrize("dm_format, login_status",format_testdata)
+def test_format(dm_format:dmkit.Format, login_status:bool, page:Page):
+    match dm_format:
+        case dmkit.Format.DREAM:
+            dmkit.test_formats_dream(login_status,page)
+        case dmkit.Format.US:
+            dmkit.test_format_us(login_status,page)
 
 def test_deck_count(page: Page) -> None:
     dmkit_login(page)
